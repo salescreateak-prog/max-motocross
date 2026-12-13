@@ -110,7 +110,6 @@ ol{padding-left:24px;margin:10px 0}ol li{margin:3px 0;font-weight:700}ol li.me{c
     </div>
     <div>
       <button data-k="trick" class="tur trk" aria-label="Trick">TRICK</button>
-      <button data-k="scrub" class="tur" aria-label="Scrub">SCRUB</button>
       <button data-k="left" class="lean" aria-label="Nach hinten lehnen"><span>↶</span>hinten</button>
       <button data-k="right" class="lean" aria-label="Nach vorne lehnen"><span>↷</span>vorne</button>
     </div>
@@ -996,9 +995,50 @@ function drawSprBike(x,b,rot){const hue=((hueOf(b.color)-25)+360)%360;let P;try{
  for(let i=0;i<2;i++){const c=i?SPR.fc:SPR.rc;x.save();x.translate(c[0],c[1]);x.rotate(rot);x.drawImage(P.rings[i],-S/2,-S/2);x.restore();}
  // Federung: Körper sinkt ein (vorne Gabel, hinten Federbein), Räder bleiben am Boden
  x.save();const fz=(su-0.18)*3.2/k;x.translate(0,fz*0.85);x.drawImage(P.body,0,0);x.restore();x.restore();return true;}
+
+// ---- Kilians Posen-Bilder (img/pNN.webp): Fahren, Lehnen, Sprung, Whip, Superman, Sturz ----
+const POSE={meta:{"01":{"w":553,"h":441,"wh":[[85.0,333.0,74.0],[465.0,351.0,77.0]]},"02":{"w":568,"h":430,"wh":[[85.0,332.0,77.0],[473.0,338.0,80.0]]},"03":{"w":479,"h":420,"wh":[[73.0,338.0,68.0],[407.0,311.0,71.0]]},"04":{"w":558,"h":446,"wh":[[82.0,337.0,74.0],[471.0,355.0,77.0]]},"05":{"w":531,"h":439,"wh":[[85.0,353.0,68.0],[436.0,278.0,77.0]]},"06":{"w":685,"h":401,"wh":[[103.0,289.0,92.0],[579.0,292.0,92.0]]},"07":{"w":694,"h":384,"wh":[[103.0,269.0,83.0],[581.0,275.0,89.0]]},"08":{"w":653,"h":357},"09":{"w":600,"h":406},"10":{"w":649,"h":311},"11":{"w":729,"h":209},"12":{"w":475,"h":418,"wh":[[79.0,235.0,71.0],[405.0,337.0,65.0]]},"13":{"w":502,"h":422,"wh":[[76.0,323.0,65.0],[419.0,341.0,77.0]]},"14":{"w":590,"h":403,"wh":[[160.0,317.0,68.0],[505.0,320.0,68.0]]}},img:{},ok:{},cache:{}};
+for(const k in POSE.meta){const im=new Image();im.onload=()=>{POSE.ok[k]=true;};im.src='img/p'+k+'.webp';POSE.img[k]=im;}
+const POSE_K0=58/Math.hypot(465-85,351-333);
+function poseBuild(k,hue){const key=k+'|'+(Math.round(hue/5)*5);if(POSE.cache[key])return POSE.cache[key];
+ const M=POSE.meta[k],W=M.w,H=M.h,src=document.createElement('canvas');src.width=W;src.height=H;const sx=src.getContext('2d',{willReadFrequently:true});
+ const hk=Math.round(hue/5)*5;if(hk)sx.filter='hue-rotate('+hk+'deg)';sx.drawImage(POSE.img[k],0,0);sx.filter='none';
+ const out={body:src,rings:null};
+ if(M.wh&&(k==='01'||k==='04'||k==='05'||k==='03'||k==='13')){
+  const id=sx.getImageData(0,0,W,H),d=id.data,body=new ImageData(new Uint8ClampedArray(d),W,H),bd=body.data,rings=[];
+  for(const w of M.wh){const c=[w[0],w[1]],R=w[2]+7,r1=Math.round(w[2]*0.7),S=Math.ceil(R*2+2),rc=document.createElement('canvas');rc.width=rc.height=S;const rx=rc.getContext('2d'),ring=rx.createImageData(S,S),rd=ring.data;
+   const isTire=i=>{const R0=d[i],G0=d[i+1],B0=d[i+2];if(d[i+3]<40)return false;const mx=Math.max(R0,G0,B0),mn=Math.min(R0,G0,B0),lum=0.3*R0+0.59*G0+0.11*B0;return lum<115&&mx-mn<70;};
+   for(let y=Math.floor(c[1]-R);y<=c[1]+R;y++)for(let x=Math.floor(c[0]-R);x<=c[0]+R;x++){if(x<0||y<0||x>=W||y>=H)continue;const rr=Math.hypot(x-c[0],y-c[1]);if(rr<r1||rr>R)continue;const i=(y*W+x)*4;if(isTire(i))bd[i+3]=0;}
+   for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=x-S/2,dy=y-S/2,rr=Math.hypot(dx,dy);if(rr<r1||rr>R)continue;let a=Math.atan2(dy,dx);a=((a%(Math.PI/2))+Math.PI/2)%(Math.PI/2)+Math.PI/2;
+    const qx=Math.round(c[0]+Math.cos(a)*rr),qy=Math.round(c[1]+Math.sin(a)*rr);if(qx<0||qy<0||qx>=W||qy>=H)continue;const i=(qy*W+qx)*4,o=(y*S+x)*4;if(d[i+3]<40)continue;rd[o]=d[i];rd[o+1]=d[i+1];rd[o+2]=d[i+2];rd[o+3]=d[i+3];}
+   rx.putImageData(ring,0,0);rings.push(rc);}
+  const bc=document.createElement('canvas');bc.width=W;bc.height=H;bc.getContext('2d').putImageData(body,0,0);out.body=bc;out.rings=rings;}
+ return POSE.cache[key]=out;}
+function poseFor(b){const air=!b.R.c&&!b.F.c,lv=b.leanVis||0;
+ if(b.rider)return '07';
+ if(S.mode==='count'&&!b.ai)return '02';
+ if(b.trick>0.3)return b.trickType==='sup'?'14':'13';
+ if(air){if((b.whip||0)>0.35)return '12';if(lv>0.45)return '13';if(lv<-0.45)return '05';return '03';}
+ if(b.R.c&&!b.F.c&&lv<0)return '05';if(lv<-0.4)return '05';if(lv>0.4)return '04';return '01';}
+function drawPoseBike(x,b,rot){const k=poseFor(b);if(!POSE.ok[k])return false;const M=POSE.meta[k];
+ const hue=((hueOf(b.color)-25)+360)%360;let P;try{P=poseBuild(k,hue<8||hue>352?0:hue);}catch(e){return false;}
+ const [rw,fw]=M.wh,ang=k==='12'?0.12:Math.atan2(fw[1]-rw[1],fw[0]-rw[0]),d=Math.hypot(fw[0]-rw[0],fw[1]-rw[1]);
+ let sc=58/d;if(k==='12'||k==='14')sc=POSE_K0*75.5/((rw[2]+fw[2])/2);if(k==='07')sc=POSE_K0*0.85;
+ const mx=(rw[0]+fw[0])/2,my=(rw[1]+fw[1])/2,Rout=((rw[2]+fw[2])/2+6)*sc,su=clamp(b.susp||0,-0.4,1.1);
+ x.save();x.translate(0,15-Rout);x.scale(sc,sc);x.rotate(-ang);x.translate(-mx,-my);
+ if(P.rings){const S2=P.rings[0].width;for(let i=0;i<2;i++){const w=M.wh[i],S3=P.rings[i].width;x.save();x.translate(w[0],w[1]);x.rotate(rot);x.drawImage(P.rings[i],-S3/2,-S3/2);x.restore();}}
+ x.save();if(P.rings&&!b.rider){x.translate(0,(su-0.18)*2.6/sc);}x.drawImage(P.body,0,0);x.restore();x.restore();return true;}
+function drawPoseRider(b){const r=b.rider;if(!r)return false;const ong=r.y>=gy(r.x)-12;let k;
+ if(ong&&Math.abs(r.vx)<60&&Math.abs(r.vy)<60)k='11';else if(ong)k='10';else if(r.vy<0)k='08';else k='09';
+ if(!POSE.ok[k])return false;const M=POSE.meta[k],hue=((hueOf(b.color)-25)+360)%360;let P;try{P=poseBuild(k,hue<8||hue>352?0:hue);}catch(e){return false;}
+ const sc=POSE_K0*0.95;ctx.save();
+ if(k==='11'){const g=gy(r.x),a=Math.atan(gs(r.x));ctx.translate(r.x,g);ctx.rotate(a);ctx.scale(sc,sc);ctx.drawImage(P.body,-M.w/2,-M.h+8);}
+ else{ctx.translate(r.x,r.y);ctx.rotate(k==='10'?0:r.r*0.35);ctx.scale(sc,sc);ctx.drawImage(P.body,-M.w/2,-M.h/2);}
+ ctx.restore();return true;}
 const OC=document.createElement('canvas'),SC=document.createElement('canvas'),OCX=OC.getContext('2d'),SCX=SC.getContext('2d');
 let NOOFF=false,OFFCHK=0;
-function bikeDirect(x,b){if(SPR.ok&&SPRITE_ON&&!b.rider&&!(b.trick>0.05)){const w=b.whip||0;if(w>0.02){x.save();x.translate(0,-14*w);x.rotate(0.15*w);x.scale(1-0.05*w,1-0.45*w);x.translate(0,14*w);}const ok=drawSprBike(x,b,b.wrot);if(w>0.02)x.restore();if(ok)return;}
+function bikeDirect(x,b){if(SPRITE_ON&&drawPoseBike(x,b,b.wrot))return;
+ if(SPR.ok&&SPRITE_ON&&!b.rider&&!(b.trick>0.05)){const w=b.whip||0;if(w>0.02){x.save();x.translate(0,-14*w);x.rotate(0.15*w);x.scale(1-0.05*w,1-0.45*w);x.translate(0,14*w);}const ok=drawSprBike(x,b,b.wrot);if(w>0.02)x.restore();if(ok)return;}
  const w=b.whip||0;if(w>0.02&&!b.rider){
  const sc=!!(b.scrub||b.scrubJump)&&!b.whipIn,rr=(sc?0.12:0.15)*w,sy=1-(sc?0.5:0.6)*w,sx=1-0.05*w,cs=Math.cos(rr),sn=Math.sin(rr);
  const T=(px,py)=>{const X=px*sx,Y=(py+14*w)*sy;return [X*cs-Y*sn,X*sn+Y*cs-14*w];};
@@ -1025,7 +1065,7 @@ function drawBike(b){
  }catch(e){NOOFF=true;}}
  if(!ok){try{bikeDirect(ctx,b);}catch(e){}}
  ctx.restore();
- if(b.rider){const r=b.rider;ctx.save();ctx.translate(r.x,r.y);ctx.rotate(r.r);ln(ctx,0,0,0,20,10,b.jersey);ln(ctx,0,18,6,32,6,'#2b2b33');ln(ctx,0,18,-6,32,6,'#2b2b33');ctx.fillStyle=b.helmet;ctx.strokeStyle='#000';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,-4,9,0,7);ctx.fill();ctx.stroke();ctx.restore();}
+ if(b.rider&&SPRITE_ON&&drawPoseRider(b)){}else if(b.rider){const r=b.rider;ctx.save();ctx.translate(r.x,r.y);ctx.rotate(r.r);ln(ctx,0,0,0,20,10,b.jersey);ln(ctx,0,18,6,32,6,'#2b2b33');ln(ctx,0,18,-6,32,6,'#2b2b33');ctx.fillStyle=b.helmet;ctx.strokeStyle='#000';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,-4,9,0,7);ctx.fill();ctx.stroke();ctx.restore();}
  if(S.mode!=='menu'){ctx.font='bold 13px Nunito,sans-serif';ctx.textAlign='center';ctx.fillStyle='#000';ctx.fillText(b.name,c.x+1,c.y-86+1);ctx.fillStyle=b.color;ctx.fillText(b.name,c.x,c.y-86);}
 }
 function shade(c,k){if(!/^#[0-9a-f]{6}$/i.test(c))return c;const n=parseInt(c.slice(1),16);const f=v=>Math.round(clamp(k<0?v*(1+k):v+(255-v)*k,0,255));return 'rgb('+f(n>>16)+','+f((n>>8)&255)+','+f(n&255)+')';}
@@ -1279,7 +1319,7 @@ function rotCheck(){$('rot').classList.toggle('need',S.mode!=='menu'&&$('result'
 setInterval(rotCheck,500);
 
 // Test-Hilfe: ganzes Rennen ohne Bild simulieren
-window.__pw=()=>S.player&&S.player.whip;window.__dbg={showResult:()=>showResult(),setLow:()=>{LOWQ=true;resize();},render:e=>render(e),get S(){return S},get TR(){return TR},startRace:()=>startRace(),stepBike:(b,d)=>stepBike(b,d),center:b=>center(b)};window.__pl=()=>S.player;
+window.__pw=()=>S.player&&S.player.whip;window.__crash=()=>{const p=S.player,c=center(p);crash(p,{x:c.x,y:c.y-40});};window.__dbg={showResult:()=>showResult(),setLow:()=>{LOWQ=true;resize();},render:e=>render(e),get S(){return S},get TR(){return TR},startRace:()=>startRace(),stepBike:(b,d)=>stepBike(b,d),center:b=>center(b)};window.__pl=()=>S.player;
 window.__simRace=function(ti,secs){
  S.ti=ti;startRace();S.player.ai=true;const res=[];
  for(let i=0;i<secs*120;i++){if(S.player.fin===null)S.player.ai=true;
