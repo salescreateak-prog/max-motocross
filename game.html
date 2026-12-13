@@ -124,7 +124,7 @@ ol{padding-left:24px;margin:10px 0}ol li{margin:3px 0;font-weight:700}ol li.me{c
       <div class="lbl">Dein Motorrad</div>
       <div class="lane" id="bikes"></div>
       <div class="lbl">Strecke</div>
-      <div class="lane" id="tracks"></div><div class="hrow"><span class="hint">Wische für mehr Strecken →</span><button id="vsBtn" class="mini"></button><button id="editBtn" class="mini" hidden>✎ Strecke bearbeiten</button><button id="tiltBtn" class="mini mpb">📱 Kippen: aus</button><button id="mpBtn" class="mini mpb">👥 Zusammen fahren</button></div>
+      <div class="lane" id="tracks"></div><div class="hrow"><span class="hint">Wische für mehr Strecken →</span><button id="vsBtn" class="mini"></button><button id="editBtn" class="mini" hidden>✎ Strecke bearbeiten</button><button id="tiltBtn" class="mini mpb">📱 Kippen: aus</button><button id="mpBtn" class="mini mpb">👥 Zusammen fahren</button><button id="updBtn" class="mini mpb" hidden>⬆️ Update suchen</button></div>
       </div>
       <div class="erow"><button id="shopBtn" class="big alt">Werkstatt <span class="coin"></span><span id="mCoins">0</span></button><button id="carBtn" class="big">Karriere</button><button id="champBtn" class="big alt">Meisterschaft</button><button id="misBtn" class="big alt">Aufgaben (<span id="mOpen">0</span>)</button><button id="go" class="big">Los geht's!</button></div>
       <div class="keys">Tastatur: ↑ Gas · ↓ Bremse · ← hinten lehnen · → vorne lehnen (Saltos!) · ← auf dem Boden = schneller · Leertaste Turbo · A Scrub (am Absprung halten) · E Whip (auf der Schanze: Scrub) · Q Trick (mit ← Squat, → Nac-Nac, allein Superman) · R neu aufsetzen · P Pause</div>
@@ -1014,11 +1014,11 @@ function poseBuild(k,hue){const key=k+'|'+(Math.round(hue/5)*5);if(POSE.cache[ke
    rx.putImageData(ring,0,0);rings.push(rc);}
   const bc=document.createElement('canvas');bc.width=W;bc.height=H;bc.getContext('2d').putImageData(body,0,0);out.body=bc;out.rings=rings;}
  return POSE.cache[key]=out;}
-function poseFor(b){const air=!b.R.c&&!b.F.c,lv=b.leanVis||0;
+function poseFor(b){const air=(!b.R.c&&!b.F.c)&&(b.air||0)>0.1,lv=b.leanVis||0;
  if(b.rider)return '07';
  if(S.mode==='count'&&!b.ai)return '02';
  if(b.trick>0.3)return b.trickType==='sup'?'14':'13';
- if(air){if((b.whip||0)>0.35)return '12';if(lv>0.45)return '13';if(lv<-0.45)return '05';return '03';}
+ if(air){if((b.whip||0)>0.35)return '12';if(lv<-0.45)return '05';if(lv>0.45)return '04';return (b.air||0)>0.3?'13':'03';}
  if(b.R.c&&!b.F.c&&lv<0)return '05';if(lv<-0.4)return '05';if(lv>0.4)return '04';return '01';}
 function drawPoseBike(x,b,rot){const k=poseFor(b);if(!POSE.ok[k])return false;const M=POSE.meta[k];
  const hue=((hueOf(b.color)-25)+360)%360;let P;try{P=poseBuild(k,hue<8||hue>352?0:hue);}catch(e){return false;}
@@ -1306,6 +1306,15 @@ $('mpJoin').onclick=()=>mpJoin($('mpCode').value);
 $('mpLeave').onclick=()=>{try{NET.room&&NET.room.leave();}catch(e){}NET.room=null;NET.code='';$('mpInfo').textContent='Jeder spielt auf seinem eigenen Handy oder Computer. Alle tippen den gleichen Raum-Code ein, dann seht ihr euch live auf der Strecke!';renderMp();};
 $('mpGo').onclick=()=>{const all=allTracks(),sel=all[S.ti];if(!NET.room)return;if(!sel||sel.custom||S.ti>=all.length){$('mpTrack').textContent='bitte zuerst im Menü eine normale Strecke aussuchen';return;}
  const gid='g'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);NET.goSeen[gid]=1;NET.room.presence({go:{id:gid,tid:sel.id,at:Date.now()}}).catch(()=>{});startMp(sel.id,gid);};
+
+// ---- Update-Knopf (nur in der Android-App) ----
+const UPD={api:'https://api.github.com/repos/salescreateak-prog/max-motocross/releases/tags/app',apk:'https://github.com/salescreateak-prog/max-motocross/releases/download/app/max-motocross.apk',newer:false};
+async function updCheck(manual){const btn=$('updBtn');if(manual)btn.textContent='⏳ Suche …';
+ try{const r=await fetch(UPD.api,{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();const m=/build:(\d+)/.exec(j.body||'');const nb=m?+m[1]:0;
+  if(nb>window.APP_BUILD){UPD.newer=true;btn.textContent='🆕 Neue Version! Tippen';btn.classList.add('on');}
+  else if(manual){btn.textContent='✓ Du hast die neueste';setTimeout(()=>{btn.textContent='⬆️ Update suchen';},2500);}}
+ catch(e){if(manual){btn.textContent='Update geht gerade nicht';setTimeout(()=>{btn.textContent='⬆️ Update suchen';},3000);}}}
+if(window.APP_BUILD){$('updBtn').hidden=false;$('updBtn').onclick=()=>{if(UPD.newer){location.href=UPD.apk;}else updCheck(true);};setTimeout(()=>updCheck(false),2500);}
 let last=performance.now(),acc=0;
 function frame(now){
  const el=Math.min(0.05,(now-last)/1000);last=now;
@@ -1319,7 +1328,7 @@ function rotCheck(){$('rot').classList.toggle('need',S.mode!=='menu'&&$('result'
 setInterval(rotCheck,500);
 
 // Test-Hilfe: ganzes Rennen ohne Bild simulieren
-window.__pw=()=>S.player&&S.player.whip;window.__crash=()=>{const p=S.player,c=center(p);crash(p,{x:c.x,y:c.y-40});};window.__dbg={showResult:()=>showResult(),setLow:()=>{LOWQ=true;resize();},render:e=>render(e),get S(){return S},get TR(){return TR},startRace:()=>startRace(),stepBike:(b,d)=>stepBike(b,d),center:b=>center(b)};window.__pl=()=>S.player;
+window.__pw=()=>S.player&&S.player.whip;window.__pose=()=>poseFor(S.player);window.__crash=()=>{const p=S.player,c=center(p);crash(p,{x:c.x,y:c.y-40});};window.__dbg={showResult:()=>showResult(),setLow:()=>{LOWQ=true;resize();},render:e=>render(e),get S(){return S},get TR(){return TR},startRace:()=>startRace(),stepBike:(b,d)=>stepBike(b,d),center:b=>center(b)};window.__pl=()=>S.player;
 window.__simRace=function(ti,secs){
  S.ti=ti;startRace();S.player.ai=true;const res=[];
  for(let i=0;i<secs*120;i++){if(S.player.fin===null)S.player.ai=true;
